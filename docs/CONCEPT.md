@@ -12,7 +12,7 @@ Checked on 7 Dec 2026 against https://codegeist2026.devpost.com/rules and /resou
 
 | Criterion | Design answer |
 | --- | --- |
-| Technological implementation ("not a shallow wrapper or a single hardcoded demo path") | Real state machine, policy engine, conflict screen, consensus rules, template letters, Confluence drafts, Teamwork Graph traversal with paging and rate-limit handling; 22 automated tests; works on any project, not one demo item. |
+| Technological implementation ("not a shallow wrapper or a single hardcoded demo path") | Real state machine, policy engine, conflict screen, consensus rules, template letters, Confluence drafts, Teamwork Graph traversal with paging and rate-limit handling; 25 automated tests; works on any project, not one demo item. |
 | Design ("complete, coherent product experience") | One panel with five tabs, one project page, consistent glass/charcoal UI, light and dark theme, empty states, errors shown in place, a sample-data loader for first run. |
 | Potential impact ("specific case for a real problem for a real audience") | Editorial offices chase reviewers by email and copy reviewer comments into letters by hand. Founder story: Yunay prepares and submits journal manuscripts for authors and sees the editor side every week. |
 | Innovation | Peer review inside Jira with a rule-based, explainable decision suggestion and a Teamwork-Graph "who has capacity" check; no LLM text in letters, which matters for academic integrity. |

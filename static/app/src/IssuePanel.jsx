@@ -365,6 +365,7 @@ function SettingsTab({ config, run, busy, onSaved }) {
         <div className="grid2">
           <Field label={c.profile === 'legal' ? 'Team name' : 'Journal name'}><input value={c.venue} onChange={(e) => setC({ ...c, venue: e.target.value })} /></Field>
           <Field label="Letters signed by"><input value={c.editorName} onChange={(e) => setC({ ...c, editorName: e.target.value })} /></Field>
+          <Field label="Default Jira project key" hint="Used by the Rovo agent when no project is in context"><input value={c.jiraProjectKey || ''} onChange={(e) => setC({ ...c, jiraProjectKey: e.target.value })} /></Field>
           <Field label="Confluence space key" hint="Letters and board briefs are saved here as drafts"><input value={c.confluenceSpaceKey} onChange={(e) => setC({ ...c, confluenceSpaceKey: e.target.value })} /></Field>
           <Field label="Reviews needed"><input type="number" min="1" value={p.minReviews} onChange={(e) => setP('minReviews', e.target.value)} /></Field>
           <Field label="Days to answer an invitation"><input type="number" min="1" value={p.responseDays} onChange={(e) => setP('responseDays', e.target.value)} /></Field>

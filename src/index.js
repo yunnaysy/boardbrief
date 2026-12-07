@@ -55,7 +55,7 @@ export const handler = resolver.getDefinitions();
 
 /* ---------------- Rovo actions ---------------- */
 
-const NEED_KEY = 'I need a Jira work item key (for example MS-12). Open the work item or tell me its key.';
+const NEED_KEY = 'I need a Jira work item key. Open the work item or tell me its key.';
 
 function rovoIssueKey(payload) {
   const fromInput = typeof payload?.issueKey === 'string' ? payload.issueKey.trim().toUpperCase() : '';
@@ -92,10 +92,11 @@ export const getManuscriptBrief = (payload) =>
 
 export const getBoardBrief = (payload) =>
   safe(async () => {
-    const key = rovoProjectKey(payload);
-    if (!key) return { error: 'I need a Jira project key (for example MS).' };
-    const { board, untracked } = await service.board(key);
+    const resolved = await service.resolveProjectKey(rovoProjectKey(payload));
+    if (resolved.error) return { error: resolved.error, projects: resolved.projects || [] };
+    const { board, untracked } = await service.board(resolved.key);
     return {
+      projectKey: resolved.key,
       title: board.title,
       totals: board.totals,
       agenda: board.items.slice(0, 15).map((b) => ({ key: b.key, title: b.title, stage: b.stageLabel, headline: b.headline, nextAction: b.actions[0] || null, highRisks: b.risks.filter((r) => r.severity === 'high').map((r) => r.text) })),

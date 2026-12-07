@@ -22,20 +22,31 @@ export function rankCapacity(members, manuscript, current = [], { limit = 5 } = 
       skipped.push({ name: m.name, reason: coi.flags[0].message });
       continue;
     }
+    const unknown = !!m.workloadUnknown || m.openItems == null;
     out.push({
       accountId: m.accountId,
       name: m.name,
-      openItems: m.openItems,
+      openItems: unknown ? null : m.openItems,
+      workloadUnknown: unknown,
       truncated: !!m.truncated,
       sampleItems: (m.sampleItems || []).slice(0, 3),
       cautions: coi.flags.map((f) => f.message),
     });
   }
-  out.sort((a, b) => a.openItems - b.openItems || a.cautions.length - b.cautions.length || a.name.localeCompare(b.name));
+  out.sort((a, b) => {
+    if (a.workloadUnknown !== b.workloadUnknown) return a.workloadUnknown ? 1 : -1;
+    if (!a.workloadUnknown) {
+      const cmp = a.openItems - b.openItems;
+      if (cmp) return cmp;
+    }
+    return a.cautions.length - b.cautions.length || a.name.localeCompare(b.name);
+  });
   return {
     suggestions: out.slice(0, limit).map((s, i) => ({
       ...s,
-      reason: `${s.openItems}${s.truncated ? '+' : ''} open Jira work item${s.openItems === 1 ? '' : 's'} assigned${i === 0 ? ' (lightest load)' : ''}`,
+      reason: s.workloadUnknown
+        ? 'open Jira workload could not be read'
+        : `${s.openItems}${s.truncated ? '+' : ''} open Jira work item${s.openItems === 1 ? '' : 's'} assigned${i === 0 ? ' (lightest load)' : ''}`,
     })),
     skipped,
   };

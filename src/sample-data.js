@@ -6,7 +6,7 @@ export const SAMPLE_CONFIG = {
   profile: 'journal',
   venue: 'Journal of Public Sector Accounting (sample)',
   editorName: 'Handling Editor, JPSA (sample)',
-  confluenceSpaceKey: 'EO',
+  confluenceSpaceKey: 'EO1',
   policy: { minReviews: 2, responseDays: 7, reviewDays: 21, targetDecisionDays: 60 },
 };
 

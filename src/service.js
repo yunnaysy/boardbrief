@@ -13,7 +13,7 @@ import { checkConflicts, normName } from './core/coi.js';
 import { draftLetter } from './core/letters.js';
 import { DECISIONS, decisionLabel, getProfile, mergePolicy } from './core/profiles.js';
 import { cleanText, makeReviewer, transition } from './core/reviewers.js';
-import { accountIdFromAri, isOpenItem, pickBoardTeam, userAri } from './core/twg.js';
+import { accountIdFromAri, isOpenItem, pickBoardTeam, userAri, workItemLabel } from './core/twg.js';
 import { replaySample, SAMPLE_BASE, SAMPLE_CONFIG, SAMPLE_ISSUES } from './sample-data.js';
 
 export const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
@@ -23,6 +23,17 @@ export function isIssueKey(k) {
   return typeof k === 'string' && ISSUE_KEY.test(k);
 }
 
+/** Project keys that already have BoardBrief records (`ms:<ISSUE-KEY>` in the store). */
+export function projectKeysFromRecords(entries) {
+  const keys = new Set();
+  for (const e of entries || []) {
+    const raw = String(e?.key ?? e ?? '');
+    const issueKey = raw.startsWith('ms:') ? raw.slice(3) : raw;
+    if (isIssueKey(issueKey)) keys.add(issueKey.split('-')[0]);
+  }
+  return [...keys].sort();
+}
+
 const recordKey = (issueKey) => `ms:${issueKey}`;
 const CONFIG_KEY = 'config';
 
@@ -30,6 +41,7 @@ export const DEFAULT_CONFIG = {
   profile: 'journal',
   venue: '',
   editorName: '',
+  jiraProjectKey: '',
   confluenceSpaceKey: '',
   boardTeamAri: '',
   policy: {},
@@ -68,6 +80,7 @@ export function createService(deps) {
       profile: getProfile(input?.profile ?? current.profile).id,
       venue: cleanText(input?.venue ?? current.venue, 160),
       editorName: cleanText(input?.editorName ?? current.editorName, 120),
+      jiraProjectKey: cleanText(input?.jiraProjectKey ?? current.jiraProjectKey, 32).toUpperCase(),
       confluenceSpaceKey: cleanText(input?.confluenceSpaceKey ?? current.confluenceSpaceKey, 64).toUpperCase(),
       boardTeamAri: cleanText(input?.boardTeamAri ?? current.boardTeamAri, 200),
       policy: mergePolicy({ ...current.policy, ...(input?.policy || {}) }),
@@ -77,7 +90,7 @@ export function createService(deps) {
   }
 
   async function load(issueKey) {
-    if (!isIssueKey(issueKey)) throw new Error('Open BoardBrief from a Jira work item (for example MS-12).');
+    if (!isIssueKey(issueKey)) throw new Error('Open BoardBrief from a Jira work item.');
     const [issue, record, config] = await Promise.all([jira.getIssue(issueKey), store.get(recordKey(issueKey)), getConfig()]);
     return { issue, record: record || emptyRecord(), config };
   }
@@ -290,14 +303,17 @@ export function createService(deps) {
           return {
             accountId: m.accountId || accountIdFromAri(m.id),
             name: m.name || 'Unknown member',
-            openItems: open.length,
+            openItems: work.ok ? open.length : null,
+            workloadUnknown: !work.ok,
             truncated: !work.complete,
-            sampleItems: open.slice(0, 3).map((w) => w.title),
+            sampleItems: work.ok ? open.slice(0, 3).map(workItemLabel).filter(Boolean) : [],
             ok: work.ok,
           };
         })
       );
-      const ranked = rankCapacity(loads.filter((l) => l.ok), record.manuscript, record.reviewers);
+      // Keep members whose assigned-work query failed; rank them after known workloads
+      // instead of dropping the whole suggestion list.
+      const ranked = rankCapacity(loads, record.manuscript, record.reviewers);
       return { team: { id: team.id, name: team.displayName }, ...ranked, notes };
     },
 
@@ -315,10 +331,32 @@ export function createService(deps) {
       const config = await getConfig();
       const patch = {};
       for (const k of ['venue', 'editorName']) if (!config[k]) patch[k] = SAMPLE_CONFIG[k];
+      if (!config.jiraProjectKey) patch.jiraProjectKey = projectKey;
       if (Object.keys(patch).length) await saveConfig(patch);
       const shiftMs = Date.parse(clock()) - Date.parse(SAMPLE_BASE);
       await replaySample({ makeService: (c) => createService({ ...deps, clock: c }), store, keyMap, shiftMs });
       return { created: Object.values(keyMap), ...(await svc.board(projectKey)) };
+    },
+
+    /**
+     * Resolve a Jira project for Rovo / board actions.
+     * Order: an explicit key, the configured default, a single project that
+     * already has BoardBrief data. Never falls back to a hardcoded key.
+     */
+    async resolveProjectKey(hint) {
+      const requested = typeof hint === 'string' ? hint.trim().toUpperCase() : '';
+      if (PROJECT_KEY.test(requested)) return { key: requested, source: 'hint' };
+      const config = await getConfig();
+      if (PROJECT_KEY.test(config.jiraProjectKey || '')) return { key: config.jiraProjectKey, source: 'config' };
+      const keys = projectKeysFromRecords(await store.list('ms:'));
+      if (keys.length === 1) return { key: keys[0], source: 'data' };
+      if (keys.length > 1) {
+        return {
+          error: `I need a Jira project key. BoardBrief has data in: ${keys.join(', ')}. Tell me which project to use.`,
+          projects: keys,
+        };
+      }
+      return { error: 'I need a Jira project key. Open a BoardBrief project or tell me its key.' };
     },
 
     agentBrief: async (issueKey) => {

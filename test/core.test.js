@@ -7,7 +7,7 @@ import { checkConflicts, sameAffiliation } from '../src/core/coi.js';
 import { draftLetter } from '../src/core/letters.js';
 import { manuscriptBrief, boardBrief, boardBriefStorage, briefForAgent } from '../src/core/brief.js';
 import { rankCapacity } from '../src/core/capacity.js';
-import { connection, interpret, isOpenItem, namedQuery, pickBoardTeam, userAri } from '../src/core/twg.js';
+import { connection, interpret, isOpenItem, namedQuery, pickBoardTeam, userAri, workItemLabel } from '../src/core/twg.js';
 import { addDays, daysBetween, formatDate } from '../src/core/time.js';
 
 const policy = mergePolicy({});
@@ -188,6 +188,20 @@ test('capacity ranking skips taken and conflicted members', () => {
   assert.deepEqual(r.skipped.map((s) => s.name).sort(), ['Busy Bea', 'Carl', 'Sri Wahyuni']);
 });
 
+test('capacity ranking keeps members whose workload could not be read', () => {
+  const r = rankCapacity(
+    [
+      { accountId: 'a', name: 'Known Kim', openItems: 2 },
+      { accountId: 'b', name: 'Unknown Uma', workloadUnknown: true },
+    ],
+    { authors: [], excludedReviewers: [] },
+  );
+  assert.deepEqual(r.suggestions.map((s) => [s.name, s.workloadUnknown, s.reason.split(' ')[0]]), [
+    ['Known Kim', false, '2'],
+    ['Unknown Uma', true, 'open'],
+  ]);
+});
+
 test('teamwork graph helpers', () => {
   const q = namedQuery('teamMembers');
   assert.equal(q.operationName, 'boardbrief_teamMembers');
@@ -204,8 +218,15 @@ test('teamwork graph helpers', () => {
   const c = connection({ atlassianTeamMembers: { edges: [{ node: { id: 'u1' } }, { node: null }], pageInfo: { hasNextPage: true, endCursor: 'c1' } } });
   assert.equal(c.nodes.length, 1);
   assert.equal(c.endCursor, 'c1');
+  const assigned = namedQuery('assignedWork');
+  assert.match(assigned.query, /\bsummary\b/);
+  assert.doesNotMatch(assigned.query, /\btitle\b/);
+  assert.equal(workItemLabel({ summary: 'Village funds', key: 'MSB-1' }), 'Village funds');
+  assert.equal(workItemLabel({ key: 'MSB-1' }), 'MSB-1');
   assert.equal(isOpenItem({ status: { name: 'Done' } }), false);
   assert.equal(isOpenItem({ status: { name: 'In review' } }), true);
+  assert.equal(isOpenItem({ status: { name: 'In Progress', statusCategory: { key: 'done' } } }), false);
+  assert.equal(isOpenItem({ status: { name: 'To Do', statusCategory: { key: 'new' } } }), true);
   const teams = [{ id: 't1', displayName: 'Marketing' }, { id: 't2', displayName: 'Editorial Board' }];
   assert.equal(pickBoardTeam(teams, '').id, 't2');
   assert.equal(pickBoardTeam(teams, 't1').id, 't1');

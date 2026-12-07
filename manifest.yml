@@ -53,8 +53,8 @@ modules:
           title: Jira work item key
           type: string
           required: false
-          description: The Jira work item key, for example MS-12. Optional when the user
-            is viewing the work item.
+          description: The Jira work item key. Optional when the user is viewing the work
+            item. Do not invent a key if none was given.
     - key: get-board-brief
       name: Get board meeting brief
       function: getBoardBrief
@@ -67,8 +67,9 @@ modules:
           title: Jira project key
           type: string
           required: false
-          description: The Jira project key, for example MS. Optional when the user is in
-            a project or work item.
+          description: The Jira project key. Optional when the user is in a project or
+            work item. If omitted, use the default project from BoardBrief settings or a
+            project that already has BoardBrief data. Do not invent a project key.
     - key: draft-decision-letter
       name: Draft decision letter
       function: draftDecisionLetter

@@ -47,7 +47,11 @@ export function fakeGraph(data) {
       calls.push({ op, vars });
       const fn = data[op];
       if (!fn) return { ok: false, nodes: [], complete: false, error: 'no-data' };
-      return { ok: true, nodes: fn(vars), complete: true };
+      const result = fn(vars);
+      if (result && !Array.isArray(result) && result.error) {
+        return { ok: false, nodes: result.nodes || [], complete: false, error: result.error };
+      }
+      return { ok: true, nodes: result, complete: true };
     },
   };
 }

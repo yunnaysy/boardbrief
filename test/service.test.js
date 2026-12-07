@@ -114,8 +114,8 @@ test('capacity: Teamwork Graph traversal, board team pick, ranking and exclusion
         : [],
     assignedWork: ({ userId }) =>
       userId.endsWith('u1')
-        ? [{ title: 'A', status: { name: 'In progress' } }, { title: 'B', status: { name: 'To Do' } }, { title: 'C', status: { name: 'Done' } }]
-        : [{ title: 'D', status: { name: 'Done' } }],
+        ? [{ summary: 'A', key: 'AA-1', status: { name: 'In progress' } }, { summary: 'B', key: 'AA-2', status: { name: 'To Do' } }, { summary: 'C', key: 'AA-3', status: { name: 'Done' } }]
+        : [{ summary: 'D', key: 'BB-1', status: { name: 'Done' } }],
   };
   const { svc, graph } = setup({ graphData });
   await svc.saveManuscript('MS-1', { authors: AUTHORS, excludedReviewers: ['Rival Reviewer'] });
@@ -134,6 +134,65 @@ test('capacity explains when no board team is found or graph fails', async () =>
   const { svc: s2 } = setup({ graphData: {} });
   const r2 = await s2.capacity('MS-1', 'me');
   assert.match(r2.notes[0], /could not read your teams/);
+});
+
+test('capacity still ranks members when assigned work fails', async () => {
+  const graphData = {
+    userTeams: () => [{ id: 'ari:team/2', displayName: 'Editorial Board' }],
+    teamMembers: () => [
+      { id: 'ari:cloud:identity::user/u1', accountId: 'u1', name: 'Heavy Hana' },
+      { id: 'ari:cloud:identity::user/u2', accountId: 'u2', name: 'Light Lukas' },
+    ],
+    assignedWork: ({ userId }) =>
+      userId.endsWith('u1')
+        ? { error: "ValidationError: Field 'title' in type 'JiraWorkItem' is undefined" }
+        : [{ summary: 'Only this', status: { name: 'To Do' } }],
+  };
+  const { svc } = setup({ graphData });
+  await svc.saveManuscript('MS-1', { authors: AUTHORS });
+  const r = await svc.capacity('MS-1', 'me');
+  assert.deepEqual(r.suggestions.map((s) => s.name), ['Light Lukas', 'Heavy Hana']);
+  assert.equal(r.suggestions[0].openItems, 1);
+  assert.equal(r.suggestions[1].workloadUnknown, true);
+  assert.match(r.suggestions[1].reason, /could not be read/);
+  assert.match(r.notes.join(' '), /Heavy Hana/);
+});
+
+test('resolveProjectKey uses config, then unique BoardBrief data, and never a hardcoded key', async () => {
+  const { svc } = setup();
+  let r = await svc.resolveProjectKey('');
+  assert.match(r.error, /I need a Jira project key/);
+  assert.equal(r.key, undefined);
+
+  r = await svc.resolveProjectKey('msb');
+  assert.equal(r.key, 'MSB');
+  assert.equal(r.source, 'hint');
+
+  await svc.saveConfig({ jiraProjectKey: 'msb' });
+  r = await svc.resolveProjectKey('');
+  assert.equal(r.key, 'MSB');
+  assert.equal(r.source, 'config');
+
+  const { svc: s2 } = setup();
+  await s2.saveManuscript('MS-1', { authors: AUTHORS });
+  r = await s2.resolveProjectKey('');
+  assert.equal(r.key, 'MS');
+  assert.equal(r.source, 'data');
+
+  const issues = [
+    { key: 'MS-1', summary: 'A', status: 'In review', created: '2026-10-01T00:00:00.000Z', projectKey: 'MS' },
+    { key: 'JR-1', summary: 'B', status: 'Submitted', created: '2026-11-20T00:00:00.000Z', projectKey: 'JR' },
+  ];
+  const { createService } = await import('../src/service.js');
+  const { fakeConfluence, fakeGraph, fakeJira, fakeStore } = await import('./fakes.js');
+  const s3 = createService({ store: fakeStore(), jira: fakeJira(issues), confluence: fakeConfluence(), graph: fakeGraph({}), clock: () => '2026-12-01T00:00:00.000Z' });
+  await s3.saveManuscript('MS-1', { authors: AUTHORS });
+  await s3.saveManuscript('JR-1', { authors: AUTHORS });
+  r = await s3.resolveProjectKey('');
+  assert.match(r.error, /MS, JR|JR, MS/);
+  assert.deepEqual(r.projects.sort(), ['JR', 'MS']);
+  r = await s3.resolveProjectKey('JR');
+  assert.equal(r.key, 'JR');
 });
 
 test('guards: bad issue key, removing a submitted review', async () => {
@@ -177,5 +236,7 @@ test('sample loader creates work items and replays a realistic history, shifted 
   assert.deepEqual(r.untracked.map((u) => u.key), [r.created[3]]);
   const ms1 = r.board.items.find((b) => b.key === r.created[0]);
   assert.equal(ms1.daysOpen, 96, 'history is shifted so days-open matches the original story');
-  assert.equal((await svc.getConfig()).venue, 'My Real Journal', 'existing settings are not overwritten');
+  const cfg = await svc.getConfig();
+  assert.equal(cfg.venue, 'My Real Journal', 'existing settings are not overwritten');
+  assert.equal(cfg.jiraProjectKey, 'JR', 'sample loader records the project as the default');
 });

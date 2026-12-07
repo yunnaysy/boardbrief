@@ -59,13 +59,17 @@ test/                   node:test unit and end-to-end service tests
 
 Teamwork Graph notes learned the hard way (and handled in `twg.js`): every query needs an operation name of the form `company_operation` or it fails with HTTP 200; a missing scope returns an empty result, not an error; curated queries page at 25; the API runs as the user only. Scopes requested: `read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:graph:issue:jira`, `read:graph:issue-status:jira`.
 
+The Codegeist demo site (https://one-atlas-pmwr.atlassian.net) uses Jira project **MSB** (Journal Manuscripts) and Confluence space **EO1** (Editorial Office). BoardBrief does not hardcode those keys: the Rovo agent uses the current project, the default project in Settings, or a project that already has BoardBrief records.
+
+Teamwork Graph assigned-work queries select official `JiraWorkItem` fields (`id`, `key`, `summary`, `webUrl`, `status { name statusCategory { key } }`). The title-like field is `summary`, not `title`.
+
 ## Install and configure (judges)
 
 1. Open the installation link from the Devpost page and install on **Jira**, then on **Confluence** for the same site (one installation; Confluence is needed only to save drafts). Install as an organization admin so the Teamwork Graph scopes are granted.
-2. In Jira, open any project, then **Apps → Board brief** in the project sidebar. Click **Load sample manuscripts**. Four fictional work items are created and their review history is replayed.
-3. Open one of the new work items and find **BoardBrief** under the work item's apps. In **Settings**, set a Confluence space key (any space you can edit) so letters can be saved as drafts.
+2. In Jira, open any project (on the demo site, **MSB** / Journal Manuscripts), then **Apps → Board brief** in the project sidebar. Click **Load sample manuscripts**. Four fictional work items are created and their review history is replayed.
+3. Open one of the new work items and find **BoardBrief** under the work item's apps. In **Settings**, set a Confluence space key (on the demo site, **EO1**) so letters can be saved as drafts, and optionally a default Jira project key for the Rovo agent.
 4. Try: the Brief tab on the "Village fund transparency" item (ready for decision), the Reviewers tab on "Accrual accounting" (overdue reviewer, possible conflict), **Decision → Preview letter → Record decision and save draft**, and **Who has capacity? → Check with Teamwork Graph** (needs a team whose name contains Editorial, Board, Review or Legal that you belong to).
-5. In Rovo chat, pick the **BoardBrief** agent and ask "Brief me on this manuscript" from a work item, or "What is on the agenda for the board meeting?".
+5. In Rovo chat, pick the **BoardBrief** agent and ask "Brief me on this manuscript" from a work item, or "What is on the agenda for the board meeting?" (from the MSB project, or with no project in context so the agent uses the configured default).
 
 ## Develop
 
@@ -74,7 +78,8 @@ npm install && npm --prefix static/app install
 npm test                 # unit + service tests (node:test)
 npm run build:ui         # Custom UI -> static/app/dist
 npm run preview          # local preview with sample data -> preview-dist/
-python3 -m http.server 8765 --directory preview-dist   # open /?surface=issue&issue=MS-1 or /?surface=board
+python3 -m http.server 8765 --directory preview-dist   # local preview keys are MS-1…MS-4; live demo uses MSB / EO1
+# open /?surface=issue&issue=MS-1 or /?surface=board
 forge deploy -e development && forge install --upgrade
 ```
 

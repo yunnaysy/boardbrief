@@ -32,14 +32,14 @@ BoardBrief turns a Jira work item into a manuscript (or a legal matter) with a r
 ## How we built it
 
 - **Forge** app with a `jira:issuePanel` and a `jira:projectPage` (Custom UI, React + Vite), a `rovo:agent` with four GET actions, and a `rovo:mcp` module exposing the same actions.
-- **Teamwork Graph API** (curated queries `atlassianUserInTeams`, `atlassianTeamMembers`, `atlassianUserAssignedJiraWorkItems`) called with `requestTeamworkGraph` as the signed-in user, with named operations, paging, and retries that only fire on rate limits.
+- **Teamwork Graph API** (curated queries `atlassianUserInTeams`, `atlassianTeamMembers`, `atlassianUserAssignedJiraWorkItems`) called with `requestTeamworkGraph` as the signed-in user, with named operations, paging, and retries that only fire on rate limits. Assigned work items are read with official `JiraWorkItem` fields (`summary`, `key`, `status`), not the outdated `title` example from the curated-queries page.
 - **Forge KVS** stores the review record per work item; **Jira REST** (as the user) reads work items; **Confluence REST v2** saves letters and agendas as drafts.
-- **No LLM calls.** All logic is deterministic and lives in pure modules (`src/core`) behind an injected service, which is why it has 22 automated tests, including an end-to-end review cycle and the Teamwork Graph traversal with fakes.
+- **No LLM calls.** All logic is deterministic and lives in pure modules (`src/core`) behind an injected service, which is why it has 25 automated tests, including an end-to-end review cycle and the Teamwork Graph traversal with fakes.
 - One app installation covers Jira and Confluence (`app.compatibility`), so storage and the Rovo agent are shared.
 
 ## Challenges we ran into
 
-- **Teamwork Graph failures that look like success.** A query without a `company_operation` name returns HTTP 200 with an error, and a missing scope returns an empty list. BoardBrief names every operation, treats "data and no errors" as the only success, and tells the user when a read failed instead of showing an empty board.
+- **Teamwork Graph failures that look like success.** A query without a `company_operation` name returns HTTP 200 with an error, and a missing scope returns an empty list. BoardBrief names every operation, treats "data and no errors" as the only success, and tells the user when a read failed instead of showing an empty board. The curated-queries example still selects `title` on `JiraWorkItem`, but the official object type exposes `summary`; selecting `title` is a ValidationError. Capacity still lists team members if a workload query fails.
 - **Raw Cypher is not available to new apps**, so the capacity feature had to be designed around curated queries.
 - **Keeping AI out of the letters.** Decision letters affect careers and contracts. We chose templates plus reviewer text over generated prose, so every sentence can be traced.
 - **Confidentiality.** Confidential comments must never leak into anything an author or an agent can see; tests check the letter, the agenda and the agent payload for it.
@@ -64,8 +64,8 @@ Teamwork Graph is most useful when it answers a question the product cannot answ
 ## Testing instructions for judges
 
 1. Install with the link above on Jira, then on Confluence for the same site. Use an org-admin account so the Teamwork Graph scopes are granted.
-2. Jira → any project → **Apps → Board brief** → **Load sample manuscripts** (creates four fictional work items, labelled "(sample)").
-3. Open a work item → **BoardBrief**. In **Settings**, enter a Confluence space key you can edit.
+2. Jira → any project (on the official demo site, **MSB** / Journal Manuscripts) → **Apps → Board brief** → **Load sample manuscripts** (creates four fictional work items, labelled "(sample)").
+3. Open a work item → **BoardBrief**. In **Settings**, enter a Confluence space key you can edit (on the demo site, **EO1**) and optionally a default Jira project key.
 4. "Village fund transparency…" is ready for decision: **Decision → Preview letter → Record decision and save draft**, then open the draft.
 5. "Accrual accounting…" shows an overdue reviewer and a possible conflict on the Reviewers tab.
 6. Reviewers tab → **Check with Teamwork Graph** lists your board team by workload (you must be in a team whose name contains Editorial, Board, Review or Legal).

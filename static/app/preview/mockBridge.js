@@ -1,4 +1,5 @@
 // Local preview only (vite --mode preview). Runs the real service against in-memory fakes.
+// Preview issue keys stay MS-1…MS-4; the Codegeist demo site uses project MSB and space EO1.
 import { createService } from '../../../src/service.js';
 import { replaySample, SAMPLE_CONFIG, SAMPLE_ISSUES, SAMPLE_TEAM } from '../../../src/sample-data.js';
 
@@ -24,7 +25,7 @@ const graph = {
     if (op === 'teamMembers') return { ok: true, complete: true, nodes: SAMPLE_TEAM.members };
     if (op === 'assignedWork') {
       const m = SAMPLE_TEAM.members.find((x) => x.id === vars.userId);
-      return { ok: true, complete: true, nodes: Array.from({ length: m?.open || 0 }, (_, i) => ({ title: `Sample item ${i + 1}`, status: { name: 'In progress' } })) };
+      return { ok: true, complete: true, nodes: Array.from({ length: m?.open || 0 }, (_, i) => ({ key: `SAMPLE-${i + 1}`, summary: `Sample item ${i + 1}`, status: { name: 'In progress' } })) };
     }
     return { ok: false, nodes: [], error: 'no-data' };
   },

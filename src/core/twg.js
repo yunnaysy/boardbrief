@@ -19,9 +19,13 @@ export const QUERIES = {
     pageInfo { hasNextPage endCursor }
   }
 }`,
+  // JiraWorkItem fields from the official object-type schema
+  // (https://developer.atlassian.com/platform/teamwork-graph/api-reference/object-types/JiraWorkItem/).
+  // The curated-queries example still shows `title`, but that field is not on JiraWorkItem;
+  // the title-like field is `summary`. Selecting `title` fails with ValidationError.
   assignedWork: `query OP($userId: ID!, $first: Int, $after: String) {
   atlassianUserAssignedJiraWorkItems(userId: $userId, first: $first, after: $after) {
-    edges { node { __typename ... on JiraWorkItem { id title status { name } } } }
+    edges { node { __typename ... on JiraWorkItem { id key summary webUrl status { name statusCategory { key } } } } }
     pageInfo { hasNextPage endCursor }
   }
 }`,
@@ -73,7 +77,14 @@ export function connection(data) {
 
 const DONE = /^(done|closed|resolved|published|accepted|rejected|declined|cancel+ed|complete[d]?|won't do|archived)$/i;
 
+/** Human label for a JiraWorkItem node. Official title-like field is `summary`. */
+export function workItemLabel(node) {
+  return (node?.summary || node?.title || node?.key || node?.id || '').toString();
+}
+
 export function isOpenItem(node) {
+  const cat = node?.status?.statusCategory?.key;
+  if (typeof cat === 'string' && cat.toLowerCase() === 'done') return false;
   const s = node?.status?.name;
   return !(s && DONE.test(String(s).trim()));
 }
