@@ -48,6 +48,7 @@ resolver.define('capacity', ({ context }) => service.capacity(issueKeyFrom(conte
 resolver.define('getConfig', () => service.getConfig());
 resolver.define('saveConfig', ({ payload }) => service.saveConfig(payload));
 resolver.define('board', ({ context }) => service.board(projectKeyFrom(context)));
+resolver.define('loadSample', ({ context }) => service.loadSample(projectKeyFrom(context)));
 resolver.define('publishBoard', ({ context }) => service.publishBoard(projectKeyFrom(context), context?.siteUrl));
 
 export const handler = resolver.getDefinitions();

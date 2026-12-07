@@ -14,6 +14,7 @@ import { draftLetter } from './core/letters.js';
 import { DECISIONS, decisionLabel, getProfile, mergePolicy } from './core/profiles.js';
 import { cleanText, makeReviewer, transition } from './core/reviewers.js';
 import { accountIdFromAri, isOpenItem, pickBoardTeam, userAri } from './core/twg.js';
+import { replaySample, SAMPLE_BASE, SAMPLE_CONFIG, SAMPLE_ISSUES } from './sample-data.js';
 
 export const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
 export const PROJECT_KEY = /^[A-Z][A-Z0-9_]+$/;
@@ -53,7 +54,8 @@ function cleanAuthors(list) {
   return out;
 }
 
-export function createService({ store, jira, confluence, graph, clock = () => new Date().toISOString() }) {
+export function createService(deps) {
+  const { store, jira, confluence, graph, clock = () => new Date().toISOString() } = deps;
   async function getConfig() {
     const c = (await store.get(CONFIG_KEY)) || {};
     return { ...DEFAULT_CONFIG, ...c, policy: mergePolicy(c.policy) };
@@ -297,6 +299,26 @@ export function createService({ store, jira, confluence, graph, clock = () => ne
       );
       const ranked = rankCapacity(loads.filter((l) => l.ok), record.manuscript, record.reviewers);
       return { team: { id: team.id, name: team.displayName }, ...ranked, notes };
+    },
+
+
+    /**
+     * Judges' shortcut: create four fictional sample manuscripts in this project
+     * and replay a realistic review history through the real service.
+     */
+    async loadSample(projectKey) {
+      if (!PROJECT_KEY.test(projectKey || '')) throw new Error('Open the board brief from a Jira project.');
+      const keyMap = {};
+      for (const s of SAMPLE_ISSUES) {
+        keyMap[s.key] = await jira.createIssue(projectKey, `${s.summary} (sample)`, 'Fictional sample manuscript created by BoardBrief. Safe to delete.');
+      }
+      const config = await getConfig();
+      const patch = {};
+      for (const k of ['venue', 'editorName']) if (!config[k]) patch[k] = SAMPLE_CONFIG[k];
+      if (Object.keys(patch).length) await saveConfig(patch);
+      const shiftMs = Date.parse(clock()) - Date.parse(SAMPLE_BASE);
+      await replaySample({ makeService: (c) => createService({ ...deps, clock: c }), store, keyMap, shiftMs });
+      return { created: Object.values(keyMap), ...(await svc.board(projectKey)) };
     },
 
     agentBrief: async (issueKey) => {

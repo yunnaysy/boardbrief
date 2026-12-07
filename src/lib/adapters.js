@@ -47,6 +47,27 @@ export const jira = {
       projectKey: j.fields?.project?.key || '',
     };
   },
+  async createIssue(projectKey, summary, text) {
+    const tres = await api.asUser().requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes`, { headers: { Accept: 'application/json' } });
+    const types = await asJson(tres, `Reading issue types for ${projectKey}`);
+    const list = (types.issueTypes || types.values || []).filter((t) => !t.subtask);
+    const type = list.find((t) => /^(task|manuscript|matter|story)$/i.test(t.name)) || list[0];
+    if (!type) throw new Error(`No issue type available in ${projectKey}.`);
+    const res = await api.asUser().requestJira(route`/rest/api/3/issue`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: {
+          project: { key: projectKey },
+          issuetype: { id: type.id },
+          summary,
+          description: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] },
+        },
+      }),
+    });
+    const j = await asJson(res, 'Creating a sample work item');
+    return j.key;
+  },
   async searchProject(projectKey) {
     const res = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
       method: 'POST',

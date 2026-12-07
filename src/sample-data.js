@@ -54,3 +54,31 @@ export const SAMPLE_TEAM = {
     { id: 'ari:cloud:identity::user/s4', accountId: 's4', name: 'Dr. Ayu Pratiwi', open: 3 },
   ],
 };
+
+export const SAMPLE_BASE = '2026-12-07T03:00:00.000Z';
+
+/**
+ * Replay the sample script through a real service.
+ * @param makeService (clockFn) => service
+ * @param keyMap old sample key -> real Jira key
+ * @param shiftMs added to every sample timestamp (keeps the story "current")
+ */
+export async function replaySample({ makeService, store, keyMap = {}, shiftMs = 0 }) {
+  let cur = SAMPLE_BASE;
+  const svc = makeService(() => cur);
+  const at = (d) => new Date(Date.parse(`${d}T03:00:00.000Z`) + shiftMs).toISOString();
+  const k = (key) => keyMap[key] || key;
+  for (const step of SAMPLE_SCRIPT) {
+    cur = at(step.at);
+    const key = k(step.issue);
+    const rec = (await store.get(`ms:${key}`)) || { reviewers: [] };
+    const rid = step.reviewer != null ? rec.reviewers[step.reviewer]?.id : null;
+    if (step.op === 'saveManuscript') {
+      const issue = SAMPLE_ISSUES.find((i) => i.key === step.issue);
+      await svc.saveManuscript(key, { ...step.args, submittedAt: new Date(Date.parse(issue.created) + shiftMs).toISOString() });
+    } else if (step.op === 'addReviewer') await svc.addReviewer(key, step.args);
+    else if (step.op === 'accept') await svc.setReviewerStatus(key, rid, 'accepted');
+    else if (step.op === 'decline') await svc.setReviewerStatus(key, rid, 'declined');
+    else if (step.op === 'submit') await svc.setReviewerStatus(key, rid, 'submitted', step.extra);
+  }
+}

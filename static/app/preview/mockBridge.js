@@ -1,6 +1,6 @@
 // Local preview only (vite --mode preview). Runs the real service against in-memory fakes.
 import { createService } from '../../../src/service.js';
-import { SAMPLE_CONFIG, SAMPLE_ISSUES, SAMPLE_SCRIPT, SAMPLE_TEAM } from '../../../demo/sample-data.js';
+import { replaySample, SAMPLE_CONFIG, SAMPLE_ISSUES, SAMPLE_TEAM } from '../../../src/sample-data.js';
 
 const NOW = '2026-12-07T03:00:00.000Z';
 let clockValue = NOW;
@@ -14,6 +14,7 @@ const jira = {
   getIssue: async (key) => ({ ...SAMPLE_ISSUES.find((i) => i.key === key), status: 'In review', projectKey: 'MS' }),
   searchProject: async () => SAMPLE_ISSUES,
   myself: async () => ({ accountId: 'me', name: 'Preview Editor' }),
+  createIssue: async () => { throw new Error('Sample data is already loaded in the preview.'); },
 };
 let pageN = 0;
 const confluence = { createDraftPage: async () => ({ id: String(++pageN), url: 'https://example.atlassian.net/wiki/preview-draft' }) };
@@ -32,16 +33,7 @@ const svc = createService({ store, jira, confluence, graph, clock: () => clockVa
 
 const ready = (async () => {
   await svc.saveConfig(SAMPLE_CONFIG);
-  for (const step of SAMPLE_SCRIPT) {
-    clockValue = `${step.at}T03:00:00.000Z`;
-    const rec = (await store.get(`ms:${step.issue}`)) || { reviewers: [] };
-    const rid = step.reviewer != null ? rec.reviewers[step.reviewer].id : null;
-    if (step.op === 'saveManuscript') await svc.saveManuscript(step.issue, step.args);
-    else if (step.op === 'addReviewer') await svc.addReviewer(step.issue, step.args);
-    else if (step.op === 'accept') await svc.setReviewerStatus(step.issue, rid, 'accepted');
-    else if (step.op === 'decline') await svc.setReviewerStatus(step.issue, rid, 'declined');
-    else if (step.op === 'submit') await svc.setReviewerStatus(step.issue, rid, 'submitted', step.extra);
-  }
+  await replaySample({ makeService: (c) => createService({ store, jira, confluence, graph, clock: c }), store });
   clockValue = NOW;
 })();
 

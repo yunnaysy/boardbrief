@@ -160,3 +160,22 @@ test('agent brief payload is compact and has no confidential comments', async ()
   assert.ok(s.length < 5000);
   assert.equal(a.reviewers[0].recommendation, 'Accept');
 });
+
+test('sample loader creates work items and replays a realistic history, shifted to today', async () => {
+  const issues = [];
+  const { createService: cs } = await import('../src/service.js');
+  const store = fakeStore();
+  const svc = cs({ store, jira: fakeJira(issues), confluence: fakeConfluence(), graph: fakeGraph({}), clock: () => '2027-01-10T03:00:00.000Z' });
+  await svc.saveConfig({ venue: 'My Real Journal' });
+  const r = await svc.loadSample('JR');
+  assert.equal(r.created.length, 4);
+  assert.match(issues[0].summary, /\(sample\)$/);
+  const stages = Object.fromEntries(r.board.items.map((b) => [b.key, b.stage]));
+  assert.equal(stages[r.created[0]], 'ready');
+  assert.equal(stages[r.created[1]], 'review');
+  assert.equal(stages[r.created[2]], 'inviting');
+  assert.deepEqual(r.untracked.map((u) => u.key), [r.created[3]]);
+  const ms1 = r.board.items.find((b) => b.key === r.created[0]);
+  assert.equal(ms1.daysOpen, 96, 'history is shifted so days-open matches the original story');
+  assert.equal((await svc.getConfig()).venue, 'My Real Journal', 'existing settings are not overwritten');
+});

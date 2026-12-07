@@ -18,6 +18,11 @@ export function fakeJira(issues) {
     },
     searchProject: async (p) => issues.filter((i) => i.key.startsWith(`${p}-`)),
     myself: async () => ({ accountId: 'me', name: 'Editor Me' }),
+    createIssue: async (projectKey, summary) => {
+      const key = `${projectKey}-${100 + issues.length}`;
+      issues.push({ key, summary, status: 'To Do', created: new Date().toISOString(), projectKey });
+      return key;
+    },
   };
 }
 

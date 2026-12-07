@@ -21,6 +21,18 @@ export default function BoardPage({ initial }) {
       setBusy(null);
     }
   }
+  async function loadSample() {
+    setBusy('sample');
+    setError(null);
+    try {
+      const r = await call('loadSample');
+      setData((d) => ({ ...d, ...r }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(null);
+    }
+  }
   async function publish() {
     setBusy('pub');
     setError(null);
@@ -84,7 +96,10 @@ export default function BoardPage({ initial }) {
             </tbody>
           </table>
         ) : (
-          <Empty>No work items use BoardBrief yet. Open a work item and fill in its BoardBrief panel.</Empty>
+          <div className="stack">
+            <Empty>No work items use BoardBrief yet. Open a work item and fill in its BoardBrief panel, or load four fictional sample manuscripts to try it.</Empty>
+            <div className="row"><Button busy={busy === 'sample'} onClick={loadSample}>Load sample manuscripts</Button></div>
+          </div>
         )}
       </Card>
       {untracked.length ? (
