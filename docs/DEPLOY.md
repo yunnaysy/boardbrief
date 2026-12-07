@@ -1,6 +1,23 @@
 # Deploy BoardBrief: exact steps
 
-State on 7 Dec 2026 (WIB): code, tests, manifest and docs are done on the box. **Nothing is registered, deployed or installed yet.** `forge lint` was run against a temporary copy using the existing Stillpoint app id (read-only check): 0 errors, 0 warnings.
+## Status (7 Dec 2026, late afternoon WIB)
+
+Done, no payment, no new accounts:
+
+- `forge register boardbrief` after Yunay accepted the Developer Terms. App id: `ari:cloud:ecosystem::app/f48ac553-eda7-43b0-ae43-ea33cfa3bc03`
+- `forge lint`: no issues. `forge deploy -e development`: version **2.0.0**, eligible for Runs on Atlassian.
+- Installed on the existing Codegeist demo site https://one-atlas-pmwr.atlassian.net (active until **2027-02-26**):
+  - Jira (required) then Confluence, **one installation** `70d1cf1e-2ca7-4c1e-905e-1d2a263db7a5`, version 2, Up-to-date.
+- Public repo: https://github.com/yunnaysy/boardbrief (MIT).
+
+Not done from the CLI (the stored Atlassian API token is no longer valid, as flagged before 5 Dec; `forge whoami` still works because the CLI has its own login):
+
+- Creating Jira project `MS`, Confluence space `EO`, and the "Editorial Board (sample)" team.
+- Loading sample manuscripts (that button runs inside the installed app; Forge KVS cannot be written from outside).
+- Distribution / "Start sharing" install link.
+- Live checks of the panel, Confluence drafts, Teamwork Graph, and Rovo.
+
+A new API token would unlock the REST setup of `MS` and `EO`, but the team, sample loader, Graph consent, and distribution link still need a browser.
 
 ## What already exists (from the Stillpoint entry, 28 Nov 2026)
 
