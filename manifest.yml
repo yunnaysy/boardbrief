@@ -1,0 +1,136 @@
+modules:
+  jira:issuePanel:
+    - key: boardbrief-panel
+      resource: main
+      resolver:
+        function: resolver
+      viewportSize: large
+      title: BoardBrief
+      icon: resource:main;icon.svg
+  jira:projectPage:
+    - key: boardbrief-board
+      resource: main
+      resolver:
+        function: resolver
+      title: Board brief
+      icon: resource:main;icon.svg
+  rovo:agent:
+    - key: boardbrief-agent
+      name: BoardBrief
+      description: Briefs journal editors and legal reviewers on a manuscript or matter - reviewer status, conflicts, the suggested decision and a draft decision letter - using only BoardBrief records in Jira.
+      icon: resource:main;icon.svg
+      prompt: resource:agent;prompt.txt
+      conversationStarters:
+        - Brief me on this manuscript
+        - Who on the board has capacity to review?
+        - Draft the decision letter
+        - What is on the agenda for the board meeting?
+      actions:
+        - get-manuscript-brief
+        - get-board-brief
+        - draft-decision-letter
+        - find-reviewer-capacity
+  rovo:mcp:
+    - key: boardbrief-mcp
+      name: BoardBrief editorial tools
+      tools:
+        - get-manuscript-brief
+        - get-board-brief
+        - draft-decision-letter
+        - find-reviewer-capacity
+  action:
+    - key: get-manuscript-brief
+      name: Get manuscript brief
+      function: getManuscriptBrief
+      actionVerb: GET
+      description: Returns the BoardBrief for one Jira work item (a manuscript or legal matter) - stage, reviewer status, overdue and conflict flags, the rule-based suggested decision with reasons, and next actions.
+      inputs:
+        issueKey:
+          title: Jira work item key
+          type: string
+          required: false
+          description: The Jira work item key, for example MS-12. Optional when the user is viewing the work item.
+    - key: get-board-brief
+      name: Get board meeting brief
+      function: getBoardBrief
+      actionVerb: GET
+      description: Returns the editorial board or review committee agenda for a Jira project - items ready for decision first, then items at risk - with totals for overdue reviews and possible conflicts.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: The Jira project key, for example MS. Optional when the user is in a project or work item.
+    - key: draft-decision-letter
+      name: Draft decision letter
+      function: draftDecisionLetter
+      actionVerb: GET
+      description: Returns a template-based decision letter draft for a work item, with reviewer comments to the author anonymised. It does not send or save anything. Confidential comments are never included.
+      inputs:
+        issueKey:
+          title: Jira work item key
+          type: string
+          required: false
+          description: The Jira work item key. Optional when the user is viewing the work item.
+        decision:
+          title: Decision
+          type: string
+          required: false
+          description: One of accept, minor, major, reject (or approve, approve with changes, revise and resubmit, decline). Leave empty to use the suggested decision.
+    - key: find-reviewer-capacity
+      name: Find reviewer capacity
+      function: findReviewerCapacity
+      actionVerb: GET
+      description: Uses Teamwork Graph to list members of the user's editorial board or review team ranked by open Jira workload, skipping people already on the item or with a high conflict-of-interest flag.
+      inputs:
+        issueKey:
+          title: Jira work item key
+          type: string
+          required: false
+          description: The Jira work item key. Optional when the user is viewing the work item.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: getManuscriptBrief
+      handler: index.getManuscriptBrief
+    - key: getBoardBrief
+      handler: index.getBoardBrief
+    - key: draftDecisionLetter
+      handler: index.draftDecisionLetter
+    - key: findReviewerCapacity
+      handler: index.findReviewerCapacity
+resources:
+  - key: main
+    path: static/app/dist
+  - key: agent
+    path: resources/agent
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence
+    - storage:app
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    - read:graph:issue:jira
+    - read:graph:issue-status:jira
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  rovo:
+    tag: boardbr
+    description: Reviewer status, decisions and decision letters for editorial boards and legal review teams
+    keywords:
+      - peer review
+      - editorial board
+      - legal review
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64

@@ -1,0 +1,19 @@
+{
+  "name": "boardbrief",
+  "version": "0.1.0",
+  "description": "BoardBrief: reviewer status, consensus and decision letters for journal editorial boards and legal review teams (Forge app for Jira, Confluence, Rovo and Teamwork Graph).",
+  "license": "MIT",
+  "private": true,
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build:ui": "npm --prefix static/app run build",
+    "preview": "npm --prefix static/app run preview:build",
+    "lint": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/kvs": "^2.1.4",
+    "@forge/resolver": "^2.0.2"
+  }
+}
